@@ -173,7 +173,6 @@ OMC_AGENTS = [
 OMC_SKILLS = [
     "deep-interview", "ralplan", "drydock", "execute", "tdd", "team", "ralph", "autopilot", "review",
     "verify", "pr", "plan", "research", "cancel", "minimal-prose-discipline", "agent-doc-discipline",
-    "minimal-code-discipline",
 ]
 
 

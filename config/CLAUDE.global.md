@@ -26,7 +26,7 @@ In every repo the user holds these decisions: approving the final plan before an
 - Approval is the user's own explicit words in the chat, or the option they chose in an AskUserQuestion prompt; record it by quoting the words or the option label (`Approved by the user: "build exactly this"`). A plan that needs approval requires this before code is written.
 - In a repo with a tracker, load `issue-lifecycle` when a code change starts, and again at each event it lists, unless the user waives the lifecycle.
 - A plan that changes code carries a seam list from `oh-my-claudecode:test-engineer`, planned without writing files: one line per seam with what it catches and what it misses, sized to the risk. Approving the plan approves the seams. A plan that changes no code marks the test plan `skipped:` with the reason.
-- Before writing code, in every workflow and including delegated work, load `/oh-my-claudecode:tdd` and `/oh-my-claudecode:minimal-code-discipline` and follow both for all of it.
+- Before writing code, in every workflow and including delegated work, load `/oh-my-claudecode:tdd` and follow it for all of it.
 
 ### Dependencies and tests
 - **Least own code wins.** Add as many proven, widely used dependencies as it takes to keep your own code smallest; having few dependencies is not a goal. Why: your code is what we maintain, and a mature library has already handled its edge cases. For code that ships to a browser, also count bundle size.
