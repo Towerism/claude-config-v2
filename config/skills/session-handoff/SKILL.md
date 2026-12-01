@@ -1,6 +1,6 @@
 ---
 name: session-handoff
-description: Hand an OMC workflow off to a fresh session at a checkpoint (spec written, plan approved, execute done, a confirmed root cause, a finished issue, queued autopilot) or when a hook reports context past the handoff limit. Writes a handoff note and ends the turn; the handoff_stop hook then types /clear and a prompt naming the note into the session's tmux pane, or starts a new background job with that prompt when the session is a `claude --bg` job, so the fresh session continues with no keystroke. Use at those checkpoints only. Not for other sessions outside tmux, nested claude -p runs, or while ralph or autopilot runs.
+description: Hand an OMC workflow off to a fresh session at a checkpoint (spec written, plan approved, execute done, a confirmed root cause, a finished issue, queued autopilot) or when a hook reports context past the handoff limit. Saves the session's durable lessons, writes a handoff note and ends the turn; the handoff_stop hook then types /clear and a prompt naming the note into the session's tmux pane, or starts a new background job with that prompt when the session is a `claude --bg` job, so the fresh session continues with no keystroke. Use at those checkpoints only. Not for other sessions outside tmux, nested claude -p runs, or while ralph or autopilot runs.
 ---
 
 # Session handoff
@@ -29,7 +29,9 @@ A handoff replaces autocompaction with a clean break: this session writes a note
    - you are asked to hand off, with the next step named or clear from the work.
    At a checkpoint, do not invoke the next skill: name it, with its arguments, as the note's next skill. Why: those skills chain into the next stage themselves, and a handoff after the chain would come too late to give the next stage a fresh context. Ralplan's review rounds run in this context, so there is no checkpoint during them. Done when you can name the checkpoint and the next skill.
 
-4. **Write the note** to `${CLAUDE_PROJECT_DIR}/.omc/handoffs/${CLAUDE_SESSION_ID}.md`, under 10,000 characters, with:
+4. **Save the session's durable lessons.** Load `/oh-my-claudecode:remember` with the Skill tool and run its workflow on this session: the corrections and instructions the user gave, and facts that will still hold in later sessions. Why: a lesson that lives only in this session's context is gone after the clear, and the user has to teach it again. Done when its output lists what was stored and where, or says nothing durable came up.
+
+5. **Write the note** to `${CLAUDE_PROJECT_DIR}/.omc/handoffs/${CLAUDE_SESSION_ID}.md`, under 10,000 characters, with:
    - the spec or plan path, the branch and the last commit;
    - the work done so far and the current step;
    - the next skill with its arguments;
@@ -38,4 +40,4 @@ A handoff replaces autocompaction with a clean break: this session writes a note
    - every subagent and background task still running: its ID, what it does or waits for, and where its output goes. Never call a running one lost. Tell the fresh session to run `ListAgents` as its first tool call, and to wait for a matching agent's notification instead of launching that work again; it launches only work whose agent is gone. Why: a `/clear` keeps the same session, so agents and shells started before it keep running and report to it, and relaunching pays for the same work twice and can return two reports that disagree. In a `claude --bg` job the hook starts a new job instead, so these keep reporting to the old one: say so in the note, point the fresh session at each one's output file, and tell it to relaunch that work only if the file shows it stopped without a result.
    Why that path: the hook looks for a note under this session's id and project, and sends once per note. If the session is isolated in a worktree it entered with EnterWorktree, the shared checkout refuses the write: call `ExitWorktree` with `action: "keep"` first, without asking, then write the note at that path. Tell the fresh session in the note to re-enter the worktree with `EnterWorktree(path: ...)`. Why: the user's instruction to hand off covers leaving the worktree, and stopping to ask breaks the handoff's flow (user, 2026-11-27). Done when the file exists.
 
-5. **End the turn right after writing the note**, with one line saying a handoff is under way. Why: the hook acts when the turn ends; more work in this turn delays the clear. Done when the turn has ended.
+6. **End the turn right after writing the note**, with one line saying a handoff is under way. Why: the hook acts when the turn ends; more work in this turn delays the clear. Done when the turn has ended.
