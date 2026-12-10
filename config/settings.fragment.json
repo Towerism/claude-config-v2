@@ -69,6 +69,10 @@
       {
         "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "python3 -I {claude_home}/hooks/zsh_guard.py", "timeout": 10 }]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "python3 -I {claude_home}/hooks/commit_reminder.py", "timeout": 10 }]
       }
     ],
     "SessionEnd": [
