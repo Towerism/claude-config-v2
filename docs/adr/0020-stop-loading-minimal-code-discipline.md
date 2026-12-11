@@ -1,6 +1,6 @@
 # ADR-0020: Stop loading minimal-code-discipline
 
-**Status:** Accepted 2026-11-30, issue #111. Amends ADR-0011 (decision 4, the bullet that loads `tdd` and `minimal-code-discipline`).
+**Status:** Accepted 2026-11-30, issue #111. Amends ADR-0011 (decision 4, the bullet that loads `tdd` and `minimal-code-discipline`). Amended 2026-12-10 by ADR-0021: readable, well-engineered code is no longer left to the session's judgement; a design review against a reference file runs before each commit that changes code.
 
 ## Context
 

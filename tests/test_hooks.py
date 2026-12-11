@@ -388,7 +388,7 @@ def test_hooks_print_only_checked_values(repo, machine):
 # wiring
 
 FRAGMENT = json.loads((ROOT / "config" / "settings.fragment.json").read_text())
-HOOK_NAMES = ["host_default.py", "auto_sync.py", "global_memory.py", "zsh_guard.py", "handoff_stop.py"]
+HOOK_NAMES = ["host_default.py", "auto_sync.py", "global_memory.py", "zsh_guard.py", "handoff_stop.py", "commit_reminder.py"]
 
 
 def entries(event, name):
@@ -424,13 +424,14 @@ def test_the_hooks_are_registered_and_listed():
         for tool in ("Read", "Write", "Edit")
     ]
     assert entries("PreToolUse", "zsh_guard.py") == [("Bash", hook("zsh_guard.py"))]
+    assert entries("PreToolUse", "commit_reminder.py") == [("Bash", hook("commit_reminder.py"))]
     assert entries("UserPromptSubmit", "global_memory.py") == [(None, hook("global_memory.py", 120, **{"async": True}))]
     # Every stop; the hook itself decides whether a handoff is due (ADR-0019).
     assert entries("Stop", "handoff_stop.py") == [(None, hook("handoff_stop.py"))]
     assert sorted(FRAGMENT["hooks"]) == [
         "PostToolUse", "PreToolUse", "SessionEnd", "SessionStart", "Stop", "SubagentStart", "UserPromptSubmit"
     ]
-    assert sum(len(groups) for groups in FRAGMENT["hooks"].values()) == 10
+    assert sum(len(groups) for groups in FRAGMENT["hooks"].values()) == 11
     for host in ("personal", "work"):
         assert json.loads((ROOT / "hosts" / f"{host}.json").read_text())["hooks"] == HOOK_NAMES
 
@@ -564,6 +565,7 @@ EVENT_ONLY = {
     "global_memory.py": {"hook_event_name": "SessionStart", "source": "startup"},
     "zsh_guard.py": {"hook_event_name": "PreToolUse"},
     "handoff_stop.py": {"hook_event_name": "Stop"},
+    "commit_reminder.py": {"hook_event_name": "PreToolUse"},
 }
 HOST_CONTEXT = (
     b'{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "Host profile: work. '

@@ -16,6 +16,11 @@ One entry per term: definition, boundaries, one resolved ambiguity. Write here t
 - Definition: the issue tracker `host_default.py` names at session start for the current repo, with its source: a `jira.project` key in the repo's git history, then its `origin` remote, then the host profile's `defaultTracker` (ADR-0006).
 - Boundary: the repo's own CLAUDE.md overrides it; a top-level `defaultTracker` in `local.json` is ignored.
 
+## Design review
+- Definition: the review a fresh reviewer subagent, of the type the reference file names, runs on a diff against the private reference file `refs/code-design.md` before each commit that changes code, rating each finding real, minor or taste (ADR-0021).
+- Boundary: real findings are fixed before the commit, except one still disputed after a second round, which goes to the user in the PR body; minor and taste findings are listed and block nothing. When a `git commit` runs, a hook adds a reminder that the session sees after the commit; the hook never blocks the commit.
+- Avoid: "code review" for it (that is OMC's review lane, which checks more than design and is not guaranteed to run).
+
 ## Edit pass
 - Definition: the one call a session makes to the `human-prose-editor` agent with a batch of texts people read, the texts leaving the session at the same step (committed, posted, sent, or handed to the user to post), just before they leave (ADR-0016). The agent returns line-range replacements, and the session applies each range only if it keeps every number, name, identifier, link, code span and hedge word.
 - Boundary: the writer owns what the text says and checks it against its sources; the editor owns only wording, shape and register and never sees the sources. The session that sends the text runs the pass, a subagent included; nobody edits text after it left.
