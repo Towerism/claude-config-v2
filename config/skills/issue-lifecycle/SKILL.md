@@ -7,6 +7,8 @@ description: Keeps the tracker issue for the current work (GitHub, Gitea or Jira
 
 Each event below is one tracker update. Run the one that just happened, then hand control straight back to the workflow that was running. Why: the workflow (OMC or the user) decides what happens next; this skill only keeps the issue telling stakeholders the truth.
 
+On Jira an event may make several updates (create an epic, link a child), as "Filing rules" in `references/jira.md` lists.
+
 The tracker is the one the session-start line "Default issue tracker: …" names, unless the repo's CLAUDE.md names another. Its commands are in `references/github.md`, `references/gitea.md` or `references/jira.md`; read only that one.
 
 ## Ground rules
