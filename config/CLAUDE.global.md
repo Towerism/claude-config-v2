@@ -18,11 +18,9 @@
 - `plan` and `spec` are interchangeable unless a workflow specifically requires both. That goes for every instance of the word plan in this block.
 
 ## Rules
-
 In every repo the user holds these decisions: approving the final plan before any code is written when it contains a decision a human would find surprising or takes a new direction (for other plans, approval is waived); picking the winner of a spike or comparison, and setting its bars; marking a PR ready; and merging.
 
 ### Before you write code
-
 - Approval is the user's own explicit words in the chat, or the option they chose in an AskUserQuestion prompt; record it by quoting the words or the option label (`Approved by the user: "build exactly this"`). A plan that needs approval requires this before code is written.
 - In a repo with a tracker, load `issue-lifecycle` when a code change starts, and again at each event it lists, unless the user waives the lifecycle.
 - A plan that changes code carries a seam list from `oh-my-claudecode:test-engineer`, planned without writing files: one line per seam with what it catches and what it misses, sized to the risk. Approving the plan approves the seams. A plan that changes no code marks the test plan `skipped:` with the reason.
@@ -54,7 +52,6 @@ In every repo the user holds these decisions: approving the final plan before an
 - Give every delete (`rm -f` of one file as much as `rm -rf`) a literal path written out in the same command, never a glob, `"$(...)"` or a variable set earlier (a loop variable included). When the path came from `mktemp`, print it first and write it into the cleanup command. If you don't know the literal path, list the target and delete it in a separate command, or leave it and tell the user where it is. When a later step overwrites the file anyway, leave the delete out. Why: neither the user nor a permission check can see what an unresolved path deletes, and an empty value deletes something else; a call nobody can clear as safe stalls the run.
 
 ## Reference files
-
 Reading a file is mandatory when a row's moment comes, in this table or a project's, before the action the row covers, and a running skill does not replace the read: the skill's steps and the file's rules both apply. After reading, state in one line which of its rules bear on the next step. Before each new kind of action, scan this table and any project one for matching rows. Why: a file's rules reach a task only if the file is read before the action, and a skill's steps were written without them, so a skipped read leaves the mistakes those rules prevent open. Each file holds the rules and their reasons for that moment. They live in `${XDG_DATA_HOME:-~/.local/share}/claude-memory/refs/`, which the global-memory hook syncs when `memory.repo` is set. If a row's file is missing, say so once in your reply and ask before any multi-agent or heavy run.
 
 | When | Read |
