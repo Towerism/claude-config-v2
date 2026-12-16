@@ -26,7 +26,8 @@ A handoff replaces autocompaction with a clean break: this session writes a note
    - issue done: an issue merged and verified with another next; the next issue goes in the note's next steps with what is known about it, even when it is small or was asked for mid-issue;
    - autopilot queued: before autopilot starts, with autopilot as the next skill (one run per session);
    - a hook block that names this skill;
-   - you are asked to hand off, with the next step named or clear from the work.
+   - you are asked to hand off, with the next step named or clear from the work;
+   - end of day: the work day ends (or the user says so) with the session's task not done; the note says where the work stands. Why: the prompt cache is limited (the user, 2026-12-16).
    At any checkpoint above, hand off without asking the user first, and say so in one line. Why: the user (2026-12-10) gave standing approval to hand off whenever it is necessary or useful.
    At a checkpoint, do not invoke the next skill: name it, with its arguments, as the note's next skill. Why: those skills chain into the next stage themselves, and a handoff after the chain would come too late to give the next stage a fresh context. Ralplan's review rounds run in this context, so there is no checkpoint during them. Done when you can name the checkpoint and the next skill.
 
