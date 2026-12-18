@@ -33,7 +33,7 @@ Claude Code has no hook output or tool that runs `/clear` or starts a new sessio
 
 - The handoff depends on Claude Code setting `CLAUDE_PID` for hooks and exiting on a typed `/exit`, as on 2.1.352. The scripted tmux check is rerun on upgrade.
 - The new claude starts without the old one's command-line flags. Every pane ran plain `claude` or `claude --resume` when this was decided.
-- The typed line needs a POSIX-style shell with `claude` on its PATH; otherwise the pane shows the error and the session waits for the user.
+- The typed line needs a POSIX-style shell with `claude` on its PATH; otherwise the pane shows the error and the session waits for the user. A respawned pane runs the line with tmux's `default-shell -c`, so a `claude` alias or shell function does not apply there, and if the line fails the pane closes.
 - Subagents end with the old process, so the skill waits for them before a handoff. Background shells keep running and write their output files, which the new session reads.
 - The limit depends on OMC's HUD cache schema. A change there makes the limit go silent, and OMC's own 75% guard speaks instead.
 - Sessions outside tmux that are not background jobs, nested `claude -p` runs and sessions without the HUD statusline get no handoff and no forced limit.

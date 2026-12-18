@@ -212,6 +212,8 @@ def test_nothing_is_typed_while_the_old_claude_is_still_running(env):
     note(env)
     run(env, stop())
     time.sleep(3.5)  # past the test EXIT_WAIT of 2 s
+    sent(env, lines=3)
+    time.sleep(0.5)  # a late call after the give-up would land here
     assert sent(env, lines=3) == [
         f"set-option -p -t {PANE} remain-on-exit on",
         f"send-keys -t {PANE} /exit Enter",
