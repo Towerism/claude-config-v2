@@ -1,14 +1,18 @@
 """handoff_stop.py: the Stop hook that hands a session off to a fresh context (ADR-0019).
 
 Each test runs the hook as Claude Code does (a subprocess fed a JSON payload), with a fake `tmux`
-on PATH that logs its argv, and the sender's delays set to zero through the DRIVER pattern.
+on PATH that logs its argv, and the sender's timings shortened through the DRIVER pattern. A
+`sleep` started orphaned stands in for the claude process (`CLAUDE_PID`): the fake tmux kills it
+when `/exit` is typed, as the real claude exits then.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import time
@@ -28,7 +32,8 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("hook", sys.argv[1])
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
-hook.CLEAR_DELAY = hook.PROMPT_DELAY = 0
+hook.EXIT_DELAY = 0
+hook.EXIT_WAIT = 2
 try:
     hook.main()
 finally:
@@ -37,15 +42,34 @@ finally:
 
 
 @pytest.fixture
-def env(tmp_path):
-    """A project with an empty handoffs dir, a fake tmux that logs argv, and an interactive tmux session."""
+def stand_in_claude():
+    """The pid of an orphaned `sleep`, so `kill -0` fails once it is killed (a zombie child would pass)."""
+    out = subprocess.run(["sh", "-c", "sleep 60 >/dev/null 2>&1 & echo $!"], capture_output=True, text=True, check=True)
+    pid = int(out.stdout)
+    yield pid
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGKILL)
+
+
+@pytest.fixture
+def env(tmp_path, stand_in_claude):
+    """A project with an empty handoffs dir, a fake tmux that logs argv, and an interactive tmux session.
+
+    The fake tmux kills the stand-in claude when `/exit` is typed, unless the file `_stubborn` exists,
+    and answers `display-message` with the content of `_dead` (default 0)."""
     project = tmp_path / "project"
     (project / ".omc" / "handoffs").mkdir(parents=True)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "tmux.log"
+    stubborn, dead = tmp_path / "stubborn", tmp_path / "dead"
     tmux = bin_dir / "tmux"
-    tmux.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {log}\n')
+    tmux.write_text(
+        f'#!/bin/sh\nprintf "%s\\n" "$*" >> {log}\n'
+        f'case "$*" in *" /exit Enter") [ -e {stubborn} ] || kill {stand_in_claude} ;; esac\n'
+        f'[ "$1" = display-message ] && {{ cat {dead} 2>/dev/null || echo 0; }}\n'
+        'exit 0\n'
+    )
     tmux.chmod(0o755)
     claude_log = tmp_path / "claude.log"
     claude = bin_dir / "claude"
@@ -58,7 +82,11 @@ def env(tmp_path):
         "TMUX_PANE": PANE,
         "CLAUDE_PROJECT_DIR": str(project),
         "OMC_STATE_DIR": str(tmp_path / "omc"),
+        "CLAUDE_PID": str(stand_in_claude),
         "_project": project,
+        "_stubborn": stubborn,
+        "_dead": dead,
+        "_pid": stand_in_claude,
         "_log": log,
         "_claude_log": claude_log,
         "_bin": bin_dir,
@@ -86,7 +114,10 @@ def note(env, sid=SID):
     return path
 
 
-def sent(env, lines=3, wait=5.0):
+HAPPY = 6  # tmux calls of a handoff into a live shell: set, /exit, unset, display, text, Enter
+
+
+def sent(env, lines=HAPPY, wait=8.0):
     """The tmux calls the detached sender made, once it has made `lines` of them (or the wait ran out)."""
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
@@ -96,6 +127,25 @@ def sent(env, lines=3, wait=5.0):
     return env["_log"].read_text().splitlines() if env["_log"].exists() else []
 
 
+def typed_line(env, calls):
+    """The command line the sender typed into the pane's shell."""
+    prefix = f"send-keys -t {PANE} -l "
+    [line] = [call[len(prefix):] for call in calls if call.startswith(prefix)]
+    return line
+
+
+def run_line(tmp_path, line):
+    """Run `line` through a real sh with a fake claude on PATH; return (cwd, argument count, first argument)."""
+    fake = tmp_path / "linebin"
+    fake.mkdir(exist_ok=True)
+    out = tmp_path / "line.out"
+    (fake / "claude").write_text(f'#!/bin/sh\nprintf "%s\\n%s\\n%s" "$PWD" "$#" "$1" > {out}\n')
+    (fake / "claude").chmod(0o755)
+    subprocess.run(["sh", "-c", line], env={"PATH": f"{fake}:/usr/bin:/bin"}, cwd=tmp_path, check=True, timeout=5)
+    cwd, count, first = out.read_text().split("\n", 2)
+    return pathlib.Path(cwd), int(count), first
+
+
 def nothing_sent(env):
     time.sleep(0.5)  # long enough for a detached sender with zero delays to have logged
     return not env["_log"].exists()
@@ -103,21 +153,90 @@ def nothing_sent(env):
 
 # Send path
 
-def test_a_note_in_tmux_sends_clear_then_a_prompt_naming_the_note(env):
+def test_a_note_in_tmux_exits_claude_then_starts_a_new_one_with_a_prompt_naming_the_note(env, tmp_path):
     path = note(env)
     assert run(env, stop()) == (0, b"", b"")
     calls = sent(env)
-    assert calls[0] == f"send-keys -t {PANE} /clear Enter"
-    assert calls[1].startswith(f"send-keys -t {PANE} -l ")
-    assert str(path) in calls[1]
-    assert calls[2] == f"send-keys -t {PANE} Enter"
+    assert calls[:4] == [
+        f"set-option -p -t {PANE} remain-on-exit on",
+        f"send-keys -t {PANE} /exit Enter",
+        f"set-option -p -t {PANE} -u remain-on-exit",
+        f"display-message -p -t {PANE} #{{pane_dead}}",
+    ]
+    assert calls[4].startswith(f"send-keys -t {PANE} -l ")
+    assert calls[5] == f"send-keys -t {PANE} Enter"
+    assert len(calls) == HAPPY
+    assert not any("/clear" in call for call in calls)
+    cwd, count, prompt = run_line(tmp_path, typed_line(env, calls))
+    assert cwd.resolve() == env["_project"].resolve()
+    assert count == 1
+    assert str(path) in prompt
     assert (path.parent / f"{SID}.sent").exists()
+
+
+def test_a_project_path_with_quotes_and_spaces_reaches_the_new_claude_intact(env, tmp_path):
+    project = tmp_path / "it's a project"
+    (project / ".omc" / "handoffs").mkdir(parents=True)
+    env["_project"] = project
+    env["CLAUDE_PROJECT_DIR"] = str(project)
+    path = note(env)
+    run(env, stop())
+    cwd, count, prompt = run_line(tmp_path, typed_line(env, sent(env)))
+    assert cwd.resolve() == project.resolve()
+    assert count == 1
+    assert str(path) in prompt
+
+
+def test_a_pane_that_died_with_claude_is_respawned_in_the_project(env, tmp_path):
+    env["_dead"].write_text("1\n")
+    path = note(env)
+    run(env, stop())
+    calls = sent(env, lines=5)
+    assert calls[:4] == [
+        f"set-option -p -t {PANE} remain-on-exit on",
+        f"send-keys -t {PANE} /exit Enter",
+        f"set-option -p -t {PANE} -u remain-on-exit",
+        f"display-message -p -t {PANE} #{{pane_dead}}",
+    ]
+    prefix = f"respawn-pane -t {PANE} -c {env['_project']} "
+    assert calls[4].startswith(prefix)
+    assert len(calls) == 5
+    cwd, count, prompt = run_line(tmp_path, calls[4][len(prefix):])
+    assert cwd.resolve() == env["_project"].resolve()
+    assert count == 1
+    assert str(path) in prompt
+
+
+def test_nothing_is_typed_while_the_old_claude_is_still_running(env):
+    env["_stubborn"].touch()
+    note(env)
+    run(env, stop())
+    time.sleep(3.5)  # past the test EXIT_WAIT of 2 s
+    sent(env, lines=3)
+    time.sleep(0.5)  # a late call after the give-up would land here
+    assert sent(env, lines=3) == [
+        f"set-option -p -t {PANE} remain-on-exit on",
+        f"send-keys -t {PANE} /exit Enter",
+        f"set-option -p -t {PANE} -u remain-on-exit",
+    ]
+
+
+@pytest.mark.parametrize("pid", [None, "", "abc", "12;x", "-1"], ids=["absent", "empty", "letters", "injection", "negative"])
+def test_without_a_usable_claude_pid_nothing_is_sent_and_no_marker_is_left(env, pid):
+    path = note(env)
+    if pid is None:
+        env.pop("CLAUDE_PID")
+    else:
+        env["CLAUDE_PID"] = pid
+    assert run(env, stop()) == (0, b"", b"")
+    assert nothing_sent(env)
+    assert not (path.parent / f"{SID}.sent").exists()
 
 
 def test_the_send_path_ignores_stop_hook_active(env):
     note(env)
     assert run(env, stop(stop_hook_active=True)) == (0, b"", b"")
-    assert len(sent(env)) == 3
+    assert len(sent(env)) == HAPPY
 
 
 def test_two_stops_for_one_note_send_once(env):
@@ -125,7 +244,7 @@ def test_two_stops_for_one_note_send_once(env):
     run(env, stop())
     run(env, stop())
     time.sleep(0.5)
-    assert len(sent(env)) == 3
+    assert len(sent(env)) == HAPPY
 
 
 @pytest.mark.parametrize("change", [
@@ -169,7 +288,7 @@ def test_the_project_dir_falls_back_to_the_payload_cwd(env):
     path = note(env)
     project = str(env.pop("CLAUDE_PROJECT_DIR"))
     assert run(env, stop(cwd=project)) == (0, b"", b"")
-    assert str(path) in sent(env)[1]
+    assert str(path) in typed_line(env, sent(env))
 
 
 def test_no_note_text_reaches_the_pane(env):
@@ -259,7 +378,7 @@ def test_a_written_note_sends_instead_of_blocking(env):
     cache(env, window=200_000, usage=150_000)
     note(env)
     assert not blocked(run(env, stop()))
-    assert len(sent(env)) == 3
+    assert len(sent(env)) == HAPPY
 
 
 @pytest.mark.parametrize("change", [{"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}, {"TMUX_PANE": None}, {"PATH": NO_TOOLS}],
@@ -343,7 +462,7 @@ def test_tmux_wins_when_a_session_has_both_a_pane_and_a_job_dir(env):
     env["CLAUDE_JOB_DIR"] = str(env["_project"].parent / "job")
     note(env)
     run(env, stop())
-    assert len(sent(env)) == 3
+    assert len(sent(env)) == HAPPY
     assert no_job(env)
 
 
