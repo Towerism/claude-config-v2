@@ -42,6 +42,11 @@
         ]
       }
     ],
+    "PostToolBatch": [
+      {
+        "hooks": [{ "type": "command", "command": "python3 -I {claude_home}/hooks/handoff_stop.py", "timeout": 10 }]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Read|Write|Edit",

@@ -1,17 +1,18 @@
-"""Stop hook: hand the session off to a fresh context (ADR-0019).
+"""Stop and PostToolBatch hook: hand the session off to a fresh context (ADR-0019).
 
 When the session has written its handoff note (`.omc/handoffs/<session id>.md`, per the
 session-handoff skill), type `/clear` and then a prompt naming the note into the session's tmux
 pane, once per note. Claude Code has no hook output that clears a session, so the keys are typed;
 a detached sender waits for the turn to end first. A background job (`claude --bg`: `CLAUDE_JOB_DIR`
 set, no pane) has nothing to type into, so it gets a new background job with that prompt instead.
-Without a note, block one stop per session once context use passes the handoff limit, telling the
-model to load the skill.
+Without a note, once context use passes the handoff limit, tell the model to load the skill: after a
+batch of tool calls in the middle of a turn, once per session, and by blocking one stop per session.
+One turn can use more context than the limit, so waiting for its end would be too late.
 
 Acts only in an interactive session (`CLAUDE_CODE_ENTRYPOINT=cli`; a nested `claude -p` reports
 `sdk-cli`) inside a tmux pane with tmux on PATH, or in a background job with `claude` on PATH. Knows
-nothing about OMC stages or modes: the skill decides when to hand off. Prints only that block
-decision and always exits 0.
+nothing about OMC stages or modes: the skill decides when to hand off. Prints only that notice or
+block decision and always exits 0.
 """
 
 from __future__ import annotations
@@ -70,8 +71,11 @@ def past_limit(project: Path, session: str, env: dict) -> bool:
 
 
 def act(payload: dict, env: dict) -> dict | None:
-    """Send the handoff keys, or return the block decision to print, or do nothing."""
-    if not isinstance(payload, dict) or payload.get("hook_event_name") != "Stop":
+    """Send the handoff keys, or return the notice or block decision to print, or do nothing."""
+    if not isinstance(payload, dict) or payload.get("hook_event_name") not in ("Stop", "PostToolBatch"):
+        return None
+    mid_turn = payload["hook_event_name"] == "PostToolBatch"
+    if mid_turn and payload.get("agent_id"):  # a subagent's calls carry its parent's session id
         return None
     session = payload.get("session_id")
     pane = env.get("TMUX_PANE", "")
@@ -87,6 +91,8 @@ def act(payload: dict, env: dict) -> dict | None:
     handoffs = project / ".omc" / "handoffs"
     note = handoffs / f"{session}.md"
     if note.is_file():
+        if mid_turn:
+            return None  # /clear waits for the turn to end
         # Not gated on stop_hook_active: after our own limit block, the stop that follows the
         # note always carries it.
         open(handoffs / f"{session}.sent", "x").close()  # raises once sent: one send per note
@@ -103,6 +109,9 @@ def act(payload: dict, env: dict) -> dict | None:
     if payload.get("stop_hook_active") is True or not past_limit(project, session, env):
         return None
     handoffs.mkdir(parents=True, exist_ok=True)
+    if mid_turn:
+        open(handoffs / f"{session}.notice", "x").close()  # raises once told: one notice per session
+        return {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": REASON}}
     open(handoffs / f"{session}.limit", "x").close()  # raises once blocked: one block per session
     return {"decision": "block", "reason": REASON}
 
