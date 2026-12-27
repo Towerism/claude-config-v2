@@ -1,4 +1,4 @@
-"""handoff_stop.py: the Stop hook that hands a session off to a fresh context (ADR-0019).
+"""handoff_stop.py: the hook that hands a session off to a fresh context (ADR-0019).
 
 Each test runs the hook as Claude Code does (a subprocess fed a JSON payload), with a fake `tmux`
 on PATH that logs its argv, and the sender's delays set to zero through the DRIVER pattern.
@@ -207,7 +207,7 @@ def cache(env, *, window, usage=None, percentage=None, where="project"):
         context["used_percentage"] = percentage
     root = env["_project"] / ".omc" if where == "project" else pathlib.Path(env["OMC_STATE_DIR"]) / "proj-1a2b"
     path = root / "state" / "sessions" / SID / "hud-stdin-cache.json"
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"session_id": SID, "context_window": context}))
     return path
 
@@ -283,6 +283,52 @@ def test_a_missing_or_malformed_cache_is_silent(env, content):
     if content is not None:
         cache(env, window=200_000, usage=150_000).write_text(content)
     assert not blocked(run(env, stop()))
+
+
+# Mid-turn notice (issue #141): after each batch of tool calls, a session past the limit is told once.
+
+def batch(**extra):
+    return stop(hook_event_name="PostToolBatch", **extra)
+
+
+def noticed(result):
+    code, out, err = result
+    assert (code, err) == (0, b"")
+    if not out:
+        return False
+    output = json.loads(out)["hookSpecificOutput"]
+    assert output["hookEventName"] == "PostToolBatch"
+    assert "session-handoff" in output["additionalContext"]
+    return True
+
+
+def test_a_session_is_told_during_its_turn_once_it_passes_the_limit(env):
+    cache(env, window=200_000, usage=119_999)
+    assert not noticed(run(env, batch()))
+    cache(env, window=200_000, usage=120_000)
+    assert noticed(run(env, batch()))
+
+
+def test_the_notice_comes_once_and_leaves_the_stop_block_in_place(env):
+    cache(env, window=200_000, usage=150_000)
+    assert noticed(run(env, batch()))
+    assert not noticed(run(env, batch()))
+    assert blocked(run(env, stop()))
+
+
+def test_a_subagent_neither_gets_nor_uses_up_the_notice(env):
+    cache(env, window=200_000, usage=150_000)
+    assert not noticed(run(env, batch(agent_id="a39642cf1dca9cf30")))  # carries the parent's session id
+    assert noticed(run(env, batch()))
+
+
+def test_a_written_note_waits_for_the_turn_to_end(env):
+    cache(env, window=200_000, usage=150_000)
+    note(env)
+    assert not noticed(run(env, batch()))
+    assert nothing_sent(env)
+    run(env, stop())
+    assert len(sent(env)) == 3
 
 
 # Background-job route (issue #103): a `claude --bg` job has CLAUDE_JOB_DIR and no pane, so the

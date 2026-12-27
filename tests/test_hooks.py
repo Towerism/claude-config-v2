@@ -427,10 +427,13 @@ def test_the_hooks_are_registered_and_listed():
     assert entries("UserPromptSubmit", "global_memory.py") == [(None, hook("global_memory.py", 120, **{"async": True}))]
     # Every stop; the hook itself decides whether a handoff is due (ADR-0019).
     assert entries("Stop", "handoff_stop.py") == [(None, hook("handoff_stop.py"))]
+    # During a turn too, waiting for the answer: an async hook's message would come too late.
+    assert entries("PostToolBatch", "handoff_stop.py") == [(None, hook("handoff_stop.py"))]
     assert sorted(FRAGMENT["hooks"]) == [
-        "PostToolUse", "PreToolUse", "SessionEnd", "SessionStart", "Stop", "SubagentStart", "UserPromptSubmit"
+        "PostToolBatch", "PostToolUse", "PreToolUse", "SessionEnd", "SessionStart", "Stop", "SubagentStart",
+        "UserPromptSubmit",
     ]
-    assert sum(len(groups) for groups in FRAGMENT["hooks"].values()) == 10
+    assert sum(len(groups) for groups in FRAGMENT["hooks"].values()) == 11
     for host in ("personal", "work"):
         assert json.loads((ROOT / "hosts" / f"{host}.json").read_text())["hooks"] == HOOK_NAMES
 

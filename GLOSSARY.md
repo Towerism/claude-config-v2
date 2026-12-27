@@ -34,7 +34,7 @@ One entry per term: definition, boundaries, one resolved ambiguity. Write here t
 
 ## Handoff note
 - Definition: the file `.omc/handoffs/<session id>.md` a session writes at a stage boundary or past the context limit, following the `session-handoff` skill (ADR-0019). Once it exists, `handoff_stop.py` types `/clear` and a prompt naming it into the session's tmux pane, or in a `claude --bg` job starts a new background job with that prompt, once per note.
-- Boundary: written only in an interactive session inside tmux or in a background job, and never while ralph or autopilot runs. The fresh session reads it because the prompt names it; nothing injects it.
+- Boundary: written only in an interactive session inside tmux or in a background job. A running autopilot, ralph or team run is cancelled first, and the note names that workflow as the next skill. The fresh session reads it because the prompt names it; nothing injects it.
 - Avoid: "handoff" alone for the file (a handoff is the whole step from this session to the fresh one); the stage files OMC's `team` skill writes to `.omc/handoffs/` are a different thing in the same folder.
 
 ## Host profile
