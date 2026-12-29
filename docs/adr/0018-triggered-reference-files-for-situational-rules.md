@@ -20,6 +20,6 @@ The `human-prose-writer` skill loaded only when asked for by name, and the only 
 
 ## Consequences
 
-- The guardrails grow by the table, and every session pays for it. The rules it routes leave the memory index, which frees index budget for the memories that stay.
+- The guardrails grow by the table, and every session pays for it. The rules it routes leave the memory index, which frees index budget for the memories that stay. Three rows were added on 2026-12-29 (tickets, proving fixes, work reports), and the line limit in `tests/test_repo.py` rose from 80 to 90 to fit them.
 - A machine without the private store loses the rules the table routes, and the table tells the session to say so and ask before a heavy run.
 - ADR-0016's measurement that writing-time voice rules did not pay off was taken without a ticket-writing skill loaded by default; whether this change pays off is untested.

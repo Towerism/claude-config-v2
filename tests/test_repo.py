@@ -144,7 +144,7 @@ def test_every_skill_is_on_some_host_and_every_hook_is_wired():
 
 def test_global_rules_stay_short_and_name_only_real_skills():
     text = (ROOT / "config" / "CLAUDE.global.md").read_text()
-    assert len(text.splitlines()) < 80
+    assert len(text.splitlines()) < 90
     assert not PERSONAL.search(text)
     named = re.findall(r"`([a-z:-]+)`", text)
     for skill in [n for n in named if n.endswith(("-lifecycle", "-handoff"))]:
