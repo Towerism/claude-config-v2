@@ -31,7 +31,7 @@ The loop below is self-contained. A cold reader with every rule says what is wro
    ```
    The first finds contrast pairs, the second bare `#N` references, and the third relative links (wrong in PR and issue bodies). The next three find bare CI run IDs, ticket keys with no link, and pointer phrases whose target may not be linked; judge each hit, since the patterns can miss or over-match. Then read once for inline lists of exactly three and three-bullet lists, which grep can't find reliably. Done when every hit is fixed or judged fine.
 
-4. **Pick the review level, then get the cold read it calls for.** Pick the level by the kind of text; when the user says "light", "standard" or "full", use that level. Don't ask. Name each text's level to the user, who can change it. Start the `description` of each read's Agent call with it, such as "Standard review, read 1", or "Full (doc), standard (PR) review, read 1" when one read covers both. For a text at light, write a line such as "Review level: light (commit message)". Each text gets the reads its own level sets.
+4. **Pick the review level, then get the cold read it calls for.** Pick the level by the kind of text; when the user says "light", "standard" or "full", use that level. Don't ask. Name each text's level to the user, who can change it. Start the `description` of each read's Agent call with it, such as "Standard review, read 1", or "Full (doc), standard (PR) review, read 1" when one read covers both. A text at light gets no read, so write a line such as "Review level: light (commit message)" in the same message as the call that saves its draft. Each text gets the reads its own level sets.
 
    | Level | Texts | Cold reads |
    |---|---|---|
