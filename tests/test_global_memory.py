@@ -489,14 +489,14 @@ def test_only_safe_names_and_one_line_descriptions_enter_the_index(tmp_path, ori
     assert not re.search("[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e]", text)
     lines = text.splitlines()
     entries = lines[1:-1]
-    assert all(re.fullmatch(r"[a-z0-9][a-z0-9-]*( — .{1,110})?", line) for line in entries), entries
+    assert all(re.fullmatch(r"[a-z0-9][a-z0-9-]*( — .{1,220})?", line) for line in entries), entries
     assert {line.split()[0] for line in entries} == {
         "ok", "long", "quoted", "single", "backslash", "escaped", "escapes", "nofront", "unclosed", "binary",
     }
     assert "ok — Plain." in entries and "quoted — In quotes." in entries and "single — It's single." in entries
     assert 'backslash — In C:\\tmp say "hi".' in entries
     assert 'escaped — Call it a "refactor"; never write "slop"' in entries
-    assert "long — " + "x" * 110 in entries
+    assert "long — " + "x" * 220 in entries
     assert "nofront" in entries and "unclosed" in entries
     assert "Should not show" not in text
     assert lines[-1].startswith("6 ")  # five unsafe .md names and the symlink; x.md.txt is no memory
@@ -754,7 +754,7 @@ def test_the_delta_is_sanitised_and_capped_like_the_index(tmp_path, origin):
     assert not [c for c in text.replace("\n", "") if unicodedata.category(c)[0] == "C" or c in (chr(0x2028), chr(0x2029))]
     lines = text.splitlines()
     entries = lines[1:-1]
-    assert all(re.fullmatch(r"[a-z0-9][a-z0-9-]*( — .{1,110})?", line) for line in entries), entries
+    assert all(re.fullmatch(r"[a-z0-9][a-z0-9-]*( — .{1,220})?", line) for line in entries), entries
     assert "escapes — red [31mtextnextend" in entries
     assert "Upper" not in text and "under_score" not in text
     assert lines[-1].startswith(f"{203 - len(entries)} ")
