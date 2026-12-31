@@ -47,6 +47,11 @@ One entry per term: definition, boundaries, one resolved ambiguity. Write here t
 - Definition: the list shown with a spec at approval of every OMC stage that could run for the change, each marked `will run` or `skipped: <reason>`; approving the spec acknowledges it (ADR-0006).
 - Boundary: an instruction only; nothing checks it, and it asks no separate question.
 
+## Review level
+- Definition: how many cold reads `human-prose-writer` gives a text, set by the kind of text: light (none), standard (one, and a second of the changed passages if a fix changed a claim) or full (two) (ADR-0023). The skill's step 4 holds the table. A cold read is one call to the `human-prose-reader` agent, which sees the text, its sources and the writing rules, and reports problems without changing anything.
+- Boundary: it sets cold reads only. The writer's own check of each claim runs at every level, and the level doesn't change the edit pass. The user can name another level for a text.
+- Avoid: "full loop" for the skill's steps ("full" is one of the levels).
+
 ## Scope finding
 - Definition: a review or verify finding, marked `scope:`, for work in the diff that is outside the approved spec or under its Non-Goals; the `spec-scope` diff gate reports them too (ADR-0011).
 - Boundary: not a defect. It asks to remove the work or move it to a follow-up issue, and never to grow the spec.

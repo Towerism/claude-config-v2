@@ -6,6 +6,7 @@ import ast
 import json
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -400,13 +401,20 @@ def entries(event, name):
     ]
 
 
+def test_the_tracker_line_skips_only_the_agents_this_repo_ships():
+    """Theirs hold a skill and the text at hand, nothing about the host (ADR-0016, ADR-0023)."""
+    [(matcher, _)] = entries("SubagentStart", "host_default.py")
+    shipped = [path.stem for path in (ROOT / "config" / "agents").glob("*.md")]
+    others = ["general-purpose", "oh-my-claudecode:critic", *(f"{name}-x" for name in shipped)]
+    assert shipped and [name for name in shipped + others if re.search(matcher, name)] == others
+
+
 def test_the_hooks_are_registered_and_listed():
     def hook(name, timeout=10, **extra):
         return {"type": "command", "command": f"python3 -I {{claude_home}}/hooks/{name}", "timeout": timeout, **extra}
 
     assert entries("SessionStart", "host_default.py") == [(None, hook("host_default.py"))]
-    # Every subagent but the editor, whose context holds only its skill and the batch (ADR-0016).
-    assert entries("SubagentStart", "host_default.py") == [("^(?!human-prose-editor$).*", hook("host_default.py"))]
+    assert [h for _, h in entries("SubagentStart", "host_default.py")] == [hook("host_default.py")]
     # A new session only, with a spinner, blocking until the sync is done.
     assert entries("SessionStart", "auto_sync.py") == [
         ("startup", hook("auto_sync.py", 120, statusMessage="Syncing claude-config…"))

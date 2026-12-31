@@ -1,7 +1,7 @@
 {
   "name": "work",
   "defaultTracker": "jira",
-  "agents": ["human-prose-editor"],
+  "agents": ["human-prose-editor", "human-prose-reader"],
   "hooks": ["host_default.py", "auto_sync.py", "global_memory.py", "zsh_guard.py", "handoff_stop.py"],
   "skills": [
     "issue-lifecycle",

@@ -1,6 +1,6 @@
 # ADR-0018: Triggered reference files for situational rules, and human-prose-writer for text people read
 
-**Status:** Accepted 2026-11-25, issue #97. Amends ADR-0011 (decision 2, the dependency-research principle) and ADR-0016 (decisions 1 and 7).
+**Status:** Accepted 2026-11-25, issue #97. Amends ADR-0011 (decision 2, the dependency-research principle) and ADR-0016 (decisions 1 and 7). Decision 5 amended 2026-12-31 by ADR-0023: `human-prose-writer` runs at a review level set by the kind of text.
 
 ## Context
 
